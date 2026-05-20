@@ -10,4 +10,4 @@ Here are some of the tools and technologies I work with:
 
 ## 🌐 Connect with Me
 - 📧 Email: [nottacsoff@gmail.com]
-- 💻 Discord: [cumware2.0_85251]
+- 💻 Discord: [cumware3.0]
