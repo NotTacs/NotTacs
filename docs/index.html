@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotTacs: reverse engineering and game servers</title>
+<meta name="description" content="NotTacs reverse engineers Unreal Engine games and writes C++ servers for them. Projects, tools and contact.">
+<meta property="og:title" content="NotTacs">
+<meta property="og:description" content="Reverse engineering Unreal Engine games and writing servers for them in C++.">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3'/%3E%3Cpath stroke='%2386adff' stroke-width='2' d='M3 8h10'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..600&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #000; --ink: #eceef2; --muted: #969ca8; --rule: #202329; --line: #4a505c; --blue: #86adff;
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--bg); }
+body {
+  font: 400 1.0625rem/1.65 "Instrument Sans", system-ui, sans-serif;
+  color: var(--ink); max-width: 66rem; margin-inline: auto;
+  padding-inline: clamp(1.25rem, 5vw, 3rem);
+}
+a { color: inherit; text-decoration: none; transition: color .15s; }
+a:hover { color: var(--blue); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 4px; }
+ul, ol { list-style: none; padding: 0; }
+
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 1; background: var(--bg); padding: .75rem; }
+
+header { padding-top: clamp(4rem, 13vw, 9rem); }
+h1 { font-size: clamp(2.75rem, 7vw, 4.5rem); font-weight: 500; line-height: 1.05; letter-spacing: -.03em; }
+.intro p { margin-top: 1.25rem; font-size: clamp(1.15rem, 2.2vw, 1.4rem); line-height: 1.5; color: var(--muted); max-width: 36ch; text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2.25rem; }
+.btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.2rem; font-weight: 500; font-size: 1rem; border: 1px solid var(--line); border-radius: 8px; transition: border-color .15s, background .15s, color .15s; }
+.btn:hover { border-color: var(--blue); }
+.btn.main { background: var(--ink); border-color: var(--ink); color: #000; }
+.btn.main:hover { background: var(--blue); border-color: var(--blue); }
+
+/* A thin take on IDA's navigation band: one line per project. */
+.band { display: flex; gap: 6px; margin-top: clamp(3.5rem, 9vw, 6rem); }
+.band li { flex: 1; }
+.band li:first-child { flex: 2.5; }
+.band a { display: flex; align-items: center; height: 2rem; }
+.band a::before { content: ""; width: 100%; height: 2px; border-radius: 2px; background: var(--line); transition: background .15s; }
+.band li:first-child a::before, .band a:is(:hover, :focus-visible)::before { background: var(--blue); }
+.readout { color: var(--muted); font-size: .9375rem; min-height: 1.65em; }
+
+section { margin-top: clamp(5rem, 11vw, 8rem); }
+h2 { font-size: clamp(1.5rem, 3vw, 1.9rem); font-weight: 500; letter-spacing: -.02em; line-height: 1.2; text-wrap: balance; }
+h2 + p { margin-top: .6rem; max-width: 60ch; color: var(--muted); text-wrap: pretty; }
+h3 { font-size: 1.0625rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+h3 a { display: inline-block; padding-block: .3rem; }
+h3 a::after { content: "\2197" / ""; margin-left: .35em; color: var(--muted); font-weight: 400; }
+h3 a:hover::after { color: inherit; }
+.lang { color: var(--muted); font-size: .9375rem; }
+.stack p, .rows p, dd { color: var(--muted); }
+
+/* The four repos run in sequence, so they share one connecting line. */
+.stack { display: grid; margin-top: 2.5rem; }
+.stack li { position: relative; border-left: 1px solid var(--line); padding: 0 0 2rem 1.5rem; }
+.stack li:last-child { padding-bottom: 0; border-image: linear-gradient(var(--line) 1rem, transparent 1rem) 1; }
+.stack li::before { content: ""; position: absolute; left: -5px; top: .75rem; width: 9px; height: 9px; border-radius: 50%; background: var(--bg); border: 1px solid var(--blue); }
+.stack li:last-child::before { background: var(--blue); }
+.stack .lang, .stack p { display: block; max-width: 42ch; }
+.stack .lang { margin-top: .35rem; color: var(--ink); }
+
+.rows { margin-top: 2rem; border-bottom: 1px solid var(--rule); }
+.rows li { display: grid; gap: .1rem 2rem; padding: 1.1rem 0; border-top: 1px solid var(--rule); }
+.rows p { max-width: 56ch; }
+li[id] { scroll-margin-top: 30vh; }
+li:target h3 { color: var(--blue); }
+
+dl { display: grid; gap: 0 2rem; margin-top: 1.75rem; }
+dt { font-weight: 500; } dd { margin: 0 0 1rem; }
+
+.mail { display: inline-block; margin-top: .75rem; padding-block: .4rem; font-size: clamp(1.1rem, 2.4vw, 1.4rem); color: var(--blue); overflow-wrap: anywhere; }
+.mail:hover { text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1px; }
+footer { margin-top: clamp(5rem, 10vw, 8rem); padding-block: 1.5rem 2.5rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .9375rem; }
+
+@media (min-width: 48rem) {
+  .stack { grid-template-columns: repeat(4, 1fr); }
+  .stack li { border-left: 0; border-top: 1px solid var(--line); padding: 1.25rem 1.75rem 0 0; }
+  .stack li:last-child { border-color: transparent; border-image: none; }
+  .stack li::before { left: 0; top: -5px; }
+  .rows li { grid-template-columns: 14rem 1fr 6rem; align-items: baseline; }
+  .rows .lang { text-align: right; }
+  dl { grid-template-columns: 14rem 1fr; gap: .4rem 2rem; } dd { margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to projects</a>
+
+<header>
+  <h1>NotTacs</h1>
+  <div class="intro">
+    <p>I reverse engineer Unreal Engine games and write the servers that bring old builds back online.</p>
+    <div class="actions">
+      <a class="btn main" href="https://github.com/NotTacs">View my GitHub</a>
+      <a class="btn" href="mailto:nottacsoff@gmail.com">Email me</a>
+    </div>
+  </div>
+  <nav aria-label="Projects">
+    <ul class="band">
+      <li><a href="#artemis" aria-label="Artemis, C++"></a></li>
+      <li><a href="#lawin" aria-label="LawinServer-GameSessions, JavaScript"></a></li>
+      <li><a href="#flipped" aria-label="Flipped-MM, TypeScript"></a></li>
+      <li><a href="#hoster" aria-label="Server-Hoster, C++"></a></li>
+      <li><a href="#fmodel" aria-label="fmodel-mcp-plugin, C#"></a></li>
+      <li><a href="#shadow" aria-label="Shadow-Rewrite, C++"></a></li>
+      <li><a href="#offset" aria-label="OffsetFinder, C++"></a></li>
+      <li><a href="#dx11" aria-label="DX11ImGuiBase, C"></a></li>
+      <li><a href="#uesdk" aria-label="UESDK-Lib, C++"></a></li>
+      <li><a href="#silicon" aria-label="Silicon, C++"></a></li>
+    </ul>
+  </nav>
+  <p class="readout" aria-hidden="true">One line per project. The longest is Artemis.</p>
+</header>
+
+<main id="main">
+  <section>
+    <h2>Artemis, a Fortnite 19.10 game server</h2>
+    <p>My main project. Four repositories take a player from login to a running match, in this order.</p>
+    <ol class="stack">
+      <li id="lawin">
+        <h3><a href="https://github.com/NotTacs/LawinServer-GameSessions">LawinServer-GameSessions</a></h3>
+        <p>The backend. LawinServer, extended with game sessions so it can work with Artemis.</p>
+        <span class="lang">JavaScript</span>
+      </li>
+      <li id="flipped">
+        <h3><a href="https://github.com/NotTacs/Flipped-MM">Flipped-MM</a></h3>
+        <p>The matchmaker. Queues players and assigns them to a session. Based on Iris.</p>
+        <span class="lang">TypeScript</span>
+      </li>
+      <li id="hoster">
+        <h3><a href="https://github.com/NotTacs/Server-Hoster">Server-Hoster</a></h3>
+        <p>The launcher. Starts a headless server and restarts it when the match closes.</p>
+        <span class="lang">C++</span>
+      </li>
+      <li id="artemis">
+        <h3><a href="https://github.com/NotTacs/Artemis">Artemis</a></h3>
+        <p>The game server itself, running inside the 19.10 build.</p>
+        <span class="lang">C++</span>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Tools and earlier servers</h2>
+    <ul class="rows">
+      <li id="fmodel">
+        <h3><a href="https://github.com/NotTacs/fmodel-mcp-plugin">fmodel-mcp-plugin</a></h3>
+        <p>Lets Claude search game packages, read assets, decompile Blueprints and export meshes. Built with AI, on top of CUE4Parse.</p>
+        <span class="lang">C#</span>
+      </li>
+      <li id="shadow">
+        <h3><a href="https://github.com/NotTacs/Shadow-Rewrite">Shadow-Rewrite</a></h3>
+        <p>A ground-up second version of my Shadow game server, with bots, events, creative and late game.</p>
+        <span class="lang">C++</span>
+      </li>
+      <li id="offset">
+        <h3><a href="https://github.com/NotTacs/OffsetFinder">OffsetFinder</a></h3>
+        <p>Finds the offsets a game server needs and writes them out as headers.</p>
+        <span class="lang">C++</span>
+      </li>
+      <li id="dx11">
+        <h3><a href="https://github.com/NotTacs/DX11ImGuiBase">DX11ImGuiBase</a></h3>
+        <p>A starting point for DirectX 11 ImGui menus, with image support.</p>
+        <span class="lang">C</span>
+      </li>
+      <li id="uesdk">
+        <h3><a href="https://github.com/NotTacs/UESDK-Lib">UESDK-Lib</a></h3>
+        <p>My universal Unreal Engine SDK, repackaged as a library that is easier to use and update.</p>
+        <span class="lang">C++</span>
+      </li>
+      <li id="silicon">
+        <h3><a href="https://github.com/NotTacs/Silicon">Silicon</a></h3>
+        <p>A Fortnite 1.11 game server covering looting, inventory and abilities.</p>
+        <span class="lang">C++</span>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What I work with</h2>
+    <dl>
+      <dt>Languages</dt><dd>C, C++, JavaScript, TypeScript</dd>
+      <dt>Reverse engineering</dt><dd>IDA Pro, x64dbg</dd>
+      <dt>Everything else</dt><dd>Git, Docker, VMware, VirtualBox</dd>
+    </dl>
+  </section>
+
+  <section class="contact">
+    <h2>Get in touch</h2>
+    <a class="mail" href="mailto:nottacsoff@gmail.com">nottacsoff@gmail.com</a>
+  </section>
+</main>
+
+<footer>Not affiliated with Epic Games.</footer>
+
+<script>
+const readout = document.querySelector('.readout'), hint = readout.textContent;
+for (const a of document.querySelectorAll('.band a')) {
+  for (const e of ['mouseenter', 'focus']) a.addEventListener(e, () => readout.textContent = a.ariaLabel);
+  for (const e of ['mouseleave', 'blur']) a.addEventListener(e, () => readout.textContent = hint);
+}
+</script>
+</body>
+</html>
